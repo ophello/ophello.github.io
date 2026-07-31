@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily High Temperature — Bordeaux-Mérignac</title>
+<style>
+  :root {
+    --fig-bg: #ebebeb;
+    --plot-bg: #fdfdfd;
+    --ink: #1a1a1a;
+    --hot: #e8000d;
+    --grid: #c9c9c9;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    padding: 24px 16px 48px;
+    background: #f6f6f6;
+    color: var(--ink);
+    font: 16px/1.45 "Helvetica Neue", Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .figure {
+    max-width: 1180px;
+    margin: 0 auto;
+    background: var(--fig-bg);
+    padding: 22px 26px 26px;
+    border-radius: 4px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .14);
+  }
+
+  /* ---------- header ---------- */
+
+  .head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 24px;
+    margin-bottom: 14px;
+  }
+  h1 {
+    margin: 0;
+    font-size: clamp(24px, 3.4vw, 40px);
+    font-weight: 700;
+    letter-spacing: -.4px;
+  }
+  .subtitle {
+    margin: 2px 0 0;
+    font-size: clamp(17px, 2.2vw, 27px);
+    font-weight: 400;
+  }
+  .periods {
+    flex: none;
+    text-align: right;
+    font-size: clamp(11px, 1.25vw, 16px);
+    line-height: 1.35;
+    padding-top: 4px;
+  }
+  .periods b { font-weight: 700; }
+
+  /* ---------- plot ---------- */
+
+  /* --pl/--pr/--pt/--pb are set on .plotwrap from the canvas margins so the HTML
+     overlays can be placed relative to the drawing area, not the whole canvas. */
+  .plotwrap { position: relative; }
+  .plot {
+    position: relative;
+    border: 1.4px solid var(--ink);
+    background: var(--plot-bg);
+  }
+  .plot canvas { display: block; width: 100%; }
+
+  .plot .overlay {
+    position: absolute;
+    inset: var(--pt) var(--pr) var(--pb) var(--pl);
+    pointer-events: none;
+  }
+
+  .legend {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    background: rgba(255, 255, 255, .82);
+    border: 1.2px solid var(--ink);
+    padding: 7px 12px 7px 9px;
+    font-size: clamp(10px, 1.15vw, 15px);
+    line-height: 1.75;
+  }
+  .legend div { display: flex; align-items: center; gap: 9px; white-space: nowrap; }
+  .legend .dot { flex: none; border-radius: 50%; background: var(--ink); }
+  .legend .all { width: 4px; height: 4px; opacity: .45; }
+  .legend .over { width: 7px; height: 7px; }
+  .legend .sel { width: 13px; height: 13px; background: var(--hot); }
+  .legend .line { flex: none; width: 22px; height: 3.4px; background: #6f6f6f; border-radius: 2px; }
+  .legend .sel-label { color: var(--hot); font-weight: 600; }
+
+  .latest {
+    position: absolute;
+    top: 6px;
+    right: 9px;
+    font-size: clamp(9px, 1vw, 13px);
+    font-style: italic;
+  }
+
+  .records {
+    display: flex;
+    justify-content: center;
+    gap: clamp(14px, 3vw, 46px);
+    margin-top: 10px;
+    font-size: 12px;
+    font-style: italic;
+    line-height: 1.5;
+    white-space: nowrap;
+  }
+  @media (min-width: 721px) {
+    .records {
+      position: absolute;
+      bottom: calc(var(--pb) + 30px);
+      left: 46%;
+      margin-top: 0;
+      font-size: clamp(9px, 1.05vw, 14px);
+      pointer-events: none;
+    }
+  }
+  /* a wash behind the lists keeps them readable over a dense red selection */
+  .records > div {
+    background: rgba(253, 253, 253, .78);
+    padding: 3px 7px;
+    border-radius: 2px;
+  }
+  .records h2 {
+    margin: 0 0 3px;
+    font-size: 1em;
+    font-weight: 700;
+    text-align: center;
+  }
+  .records .sel { color: var(--hot); }
+  .records .empty { opacity: .55; font-weight: 400; }
+
+  .credit {
+    position: absolute;
+    bottom: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: clamp(8px, .95vw, 13px);
+    white-space: nowrap;
+  }
+
+  .tooltip {
+    position: absolute;
+    z-index: 3;
+    padding: 4px 8px;
+    border-radius: 3px;
+    background: rgba(20, 20, 20, .92);
+    color: #fff;
+    font-size: 12px;
+    line-height: 1.35;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity .1s;
+    transform: translate(-50%, -140%);
+  }
+  .tooltip.on { opacity: 1; }
+  .tooltip.below { transform: translate(-50%, 40%); }
+  .tooltip b { color: #ff8a8a; }
+
+  /* ---------- slider ---------- */
+
+  .control { max-width: 1180px; margin: 18px auto 0; padding: 0 26px; }
+
+  .readout {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    margin-bottom: 26px;
+    font-size: 15px;
+  }
+  .readout .years {
+    font-size: 26px;
+    font-weight: 700;
+    color: var(--hot);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -.5px;
+  }
+  .readout .stats { color: #555; font-variant-numeric: tabular-nums; }
+  .presets { margin-left: auto; display: flex; gap: 6px; }
+  .presets button {
+    border: 1px solid #c4c4c4;
+    background: #fff;
+    color: #333;
+    border-radius: 999px;
+    padding: 4px 12px;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .presets button:hover { border-color: #8a8a8a; }
+  .presets button:focus-visible { outline: 2px solid var(--hot); outline-offset: 2px; }
+
+  .slider {
+    position: relative;
+    height: 30px;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .track {
+    position: absolute;
+    top: 11px;
+    left: 0;
+    right: 0;
+    height: 8px;
+    border-radius: 999px;
+    background: #d6d6d6;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, .16);
+  }
+  /* the pill: dragging it slides the whole window without changing its span */
+  .pill {
+    position: absolute;
+    top: 11px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--hot);
+    cursor: grab;
+  }
+  .pill.dragging { cursor: grabbing; }
+  .pill:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+  .handle {
+    position: absolute;
+    top: 50%;
+    width: 24px;
+    height: 24px;
+    margin: -12px 0 0 -12px;
+    padding: 0;
+    border: 2.5px solid var(--hot);
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .28);
+    cursor: ew-resize;
+    touch-action: none;
+  }
+  .handle:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .handle.lo { left: 0; }
+  .handle.hi { left: 100%; }
+  .bubble {
+    position: absolute;
+    left: 50%;
+    bottom: 20px;
+    transform: translateX(-50%);
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: var(--hot);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .ticks {
+    position: relative;
+    height: 22px;
+    margin-top: 4px;
+    font-size: 12px;
+    color: #6a6a6a;
+    font-variant-numeric: tabular-nums;
+  }
+  .ticks span {
+    position: absolute;
+    transform: translateX(-50%);
+    padding-top: 6px;
+    border-left: 1px solid #bdbdbd;
+    padding-left: 0;
+  }
+  .ticks span::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -1px;
+    width: 1px;
+    height: 5px;
+    background: #bdbdbd;
+  }
+
+  .footnote {
+    max-width: 1180px;
+    margin: 30px auto 0;
+    padding: 0 26px;
+    font-size: 13px;
+    line-height: 1.6;
+    color: #5a5a5a;
+  }
+  .footnote a { color: #2a5db0; }
+
+  @media (max-width: 720px) {
+    .head { flex-direction: column; gap: 6px; }
+    .periods { text-align: left; }
+    .figure { padding: 16px 14px 18px; }
+    .control { padding: 0 14px; }
+    .readout .years { font-size: 22px; }
+    .presets { margin-left: 0; }
+  }
+</style>
+</head>
+<body>
+
+<div class="figure">
+  <div class="head">
+    <div>
+      <h1>Daily High Temperature</h1>
+      <p class="subtitle" id="subtitle">Bordeaux-Mérignac, Gironde (33), France</p>
+    </div>
+    <div class="periods">
+      Climatology: <b id="refPeriod">1991–2020</b><br>
+      Extremes: <b id="extPeriod">1920–2026</b>
+    </div>
+  </div>
+
+  <div class="plotwrap" id="plotwrap">
+    <div class="plot" id="plot">
+      <canvas id="canvas"></canvas>
+      <div class="overlay">
+        <div class="legend">
+          <div><i class="dot all"></i><span id="lgAll">1920–2026</span></div>
+          <div><i class="dot over"></i><span id="lgOut"></span></div>
+          <div><i class="dot sel"></i><span class="sel-label" id="lgSel"></span></div>
+          <div><i class="line"></i><span>Average</span></div>
+        </div>
+        <div class="latest">Latest data: <span id="latest"></span></div>
+        <div class="credit" id="credit"></div>
+      </div>
+      <div class="tooltip" id="tooltip"></div>
+    </div>
+    <!-- sits inside the plot on wide screens, drops below it when narrow -->
+    <div class="records">
+      <div><h2 id="recOutHead"></h2><div id="recOut"></div></div>
+      <div class="sel"><h2 id="recSelHead"></h2><div id="recSel"></div></div>
+    </div>
+  </div>
+</div>
+
+<div class="control">
+  <div class="readout">
+    <span class="years" id="roYears"></span>
+    <span class="stats" id="roStats"></span>
+    <span class="presets">
+      <button type="button" data-range="2026,2026">2026</button>
+      <button type="button" data-range="1997,2026">Last 30 yrs</button>
+      <button type="button" data-range="1920,2026">All years</button>
+    </span>
+  </div>
+
+  <div class="slider" id="slider">
+    <div class="track" id="track"></div>
+    <div class="pill" id="pill" tabindex="0" role="group" aria-label="Drag to move the highlighted year range">
+      <span class="bubble" id="bubble"></span>
+      <button type="button" class="handle lo" id="handleLo" role="slider" aria-label="First highlighted year"></button>
+      <button type="button" class="handle hi" id="handleHi" role="slider" aria-label="Last highlighted year"></button>
+    </div>
+  </div>
+  <div class="ticks" id="ticks"></div>
+</div>
+
+<p class="footnote">
+  Every daily maximum temperature recorded at Bordeaux-Mérignac (station 33281001) since 1920 —
+  <span id="fnDays"></span> observations, each plotted at its day of the year.
+  Drag the pill or either handle to highlight a year range; arrow keys work too.
+  Data: <a href="https://www.data.gouv.fr/datasets/donnees-climatologiques-de-base-quotidiennes">Météo-France,
+  “Données climatologiques de base — quotidiennes”</a> via data.gouv.fr (parameter TX).
+  Original graphic by Nahel Belgherze (@WxNB_).
+</p>
+
+<script src="data/bordeaux_tx.js"></script>
+<script>
+(() => {
+  "use strict";
+
+  const D = window.BORDEAUX_TX;
+  if (!D) { document.body.innerHTML = "<p>data/bordeaux_tx.js is missing — run build_data.py.</p>"; return; }
+
+  /* ------------------------------------------------------------------ data */
+
+  // Flatten the packed per-year strings into parallel arrays, ordered by year so
+  // that any year range maps to one contiguous slice (see rowStart below).
+  const years = Object.keys(D.series).map(Number).sort((a, b) => a - b);
+  const N = D.days;
+  const xs = new Int16Array(N);      // day of year, 1..365
+  const ys = new Float32Array(N);    // daily high, degC
+  const yr = new Int16Array(N);
+  const rowStart = new Map();        // year -> first index
+  const rowEnd = new Map();          // year -> one past last index
+
+  let k = 0;
+  for (const y of years) {
+    rowStart.set(y, k);
+    const vals = D.series[String(y)].split(",");
+    for (let d = 0; d < vals.length; d++) {
+      if (vals[d] === "") continue;
+      xs[k] = d + 1; ys[k] = vals[d] / 10; yr[k] = y; k++;
+    }
+    for (const pair of (D.extra[String(y)] || "").split(",").filter(Boolean)) {
+      const [d, v] = pair.split(":");
+      xs[k] = +d; ys[k] = v / 10; yr[k] = y; k++;
+    }
+    rowEnd.set(y, k);
+  }
+
+  const HOT = 40;
+  const hotIdx = [];
+  for (let i = 0; i < k; i++) if (ys[i] >= HOT) hotIdx.push(i);
+  hotIdx.sort((a, b) => ys[b] - ys[a]);
+
+  const YMIN = D.yearMin, YMAX = D.yearMax;
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const MONTH_START = [1, 32, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335, 366];
+
+  const fmtDate = (i) => {
+    // xs holds a non-leap day index, so month/day come back out of MONTH_START.
+    let m = 0;
+    while (m < 11 && xs[i] >= MONTH_START[m + 1]) m++;
+    const day = xs[i] - MONTH_START[m] + 1;
+    return `${String(day).padStart(2, "0")}/${String(m + 1).padStart(2, "0")}/${yr[i]}`;
+  };
+
+  /* ---------------------------------------------------------------- layout */
+
+  const Y_LO = -9.5, Y_HI = 44.5;
+  const M = { l: 78, r: 22, t: 16, b: 46 };   // plot margins, CSS px
+  const plotEl = document.getElementById("plot");
+  const wrapEl = document.getElementById("plotwrap");
+  const canvas = document.getElementById("canvas");
+  const ctx = canvas.getContext("2d");
+  let W = 0, H = 0, base = null;               // base = cached background layer
+
+  const px = (d) => M.l + (d - 1) / 364 * (W - M.l - M.r);
+  const py = (t) => M.t + (Y_HI - t) / (Y_HI - Y_LO) * (H - M.t - M.b);
+
+  function resize() {
+    const w = plotEl.clientWidth;
+    W = w;
+    H = Math.max(360, Math.min(Math.round(w * 0.615), 760));
+    M.l = w < 640 ? 46 : 78;
+    M.b = w < 640 ? 32 : 46;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    canvas.style.height = H + "px";
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    wrapEl.style.setProperty("--pl", M.l + "px");
+    wrapEl.style.setProperty("--pr", M.r + "px");
+    wrapEl.style.setProperty("--pt", M.t + "px");
+    wrapEl.style.setProperty("--pb", M.b + "px");
+    base = null;
+    draw();
+    renderText();   // legend wording depends on the width
+  }
+
+  /* -------------------------------------------------------- background layer */
+
+  function drawBase() {
+    const dpr = window.devicePixelRatio || 1;
+    const off = document.createElement("canvas");
+    off.width = canvas.width; off.height = canvas.height;
+    const c = off.getContext("2d");
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const small = W < 640;
+    const font = '"Helvetica Neue", Helvetica, Arial, sans-serif';
+
+    c.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--plot-bg").trim() || "#fdfdfd";
+    c.fillRect(0, 0, W, H);
+
+    // dotted gridlines
+    c.save();
+    c.setLineDash([1, 4]);
+    c.strokeStyle = "#c9c9c9";
+    c.lineWidth = 1;
+    for (let t = 0; t <= 40; t += 10) {
+      c.beginPath(); c.moveTo(M.l, py(t) + .5); c.lineTo(W - M.r, py(t) + .5); c.stroke();
+    }
+    for (let m = 1; m < 12; m++) {
+      const x = Math.round(px(MONTH_START[m])) + .5;
+      c.beginPath(); c.moveTo(x, M.t); c.lineTo(x, H - M.b); c.stroke();
+    }
+    c.restore();
+
+    // every observation, faint
+    c.fillStyle = "rgba(26,26,26,.22)";
+    c.beginPath();
+    for (let i = 0; i < k; i++) {
+      const x = px(xs[i]), y = py(ys[i]);
+      c.moveTo(x + 1.35, y);
+      c.arc(x, y, 1.35, 0, 6.2832);
+    }
+    c.fill();
+
+    // 40 degC threshold
+    c.save();
+    c.setLineDash([9, 4, 2, 4]);
+    c.strokeStyle = "#1a1a1a";
+    c.lineWidth = 1.3;
+    c.beginPath(); c.moveTo(M.l, py(HOT)); c.lineTo(W - M.r, py(HOT)); c.stroke();
+    c.restore();
+
+    // smoothed climatological average
+    c.strokeStyle = "#6f6f6f";
+    c.lineWidth = 3.6;
+    c.lineJoin = "round";
+    c.beginPath();
+    D.avg.forEach((v, i) => (i ? c.lineTo(px(i + 1), py(v)) : c.moveTo(px(1), py(v))));
+    c.stroke();
+
+    // axes
+    c.fillStyle = "#1a1a1a";
+    c.strokeStyle = "#1a1a1a";
+    c.lineWidth = 1;
+    c.font = `${small ? 13 : 20}px ${font}`;
+    c.textAlign = "right";
+    c.textBaseline = "middle";
+    for (let t = 0; t <= 40; t += 10) {
+      c.fillText(String(t), M.l - 8, py(t));
+      c.beginPath(); c.moveTo(M.l, py(t)); c.lineTo(M.l - 5, py(t)); c.stroke();
+    }
+    c.textAlign = "center";
+    c.textBaseline = "top";
+    c.font = `${small ? 12 : 19}px ${font}`;
+    // one label per month only if they fit; otherwise fall back to initials
+    const slot = (W - M.l - M.r) / 12;
+    const initials = slot < (small ? 26 : 34);
+    for (let m = 0; m < 12; m++) {
+      const mid = (MONTH_START[m] + MONTH_START[m + 1]) / 2;
+      c.fillText(initials ? MONTHS[m][0] : MONTHS[m], px(mid), H - M.b + 8);
+      const x = Math.round(px(MONTH_START[m])) + .5;
+      if (m) { c.beginPath(); c.moveTo(x, H - M.b); c.lineTo(x, H - M.b + 5); c.stroke(); }
+    }
+    c.save();
+    c.translate(small ? 14 : 22, (M.t + H - M.b) / 2);
+    c.rotate(-Math.PI / 2);
+    c.font = `${small ? 13 : 21}px ${font}`;
+    c.textBaseline = "middle";
+    c.fillText("Temperature (°C)", 0, 0);
+    c.restore();
+
+    base = off;
+  }
+
+  /* ------------------------------------------------------------ highlighting */
+
+  let lo = 2026, hi = 2026, hover = -1;
+
+  // Dots grow and solidify as the selection narrows, so one year still reads
+  // clearly and a century-wide selection does not turn into a solid block.
+  function style(span) {
+    if (span <= 2) return { r: 4.6, a: .95 };
+    if (span <= 5) return { r: 3.6, a: .85 };
+    if (span <= 15) return { r: 2.8, a: .6 };
+    if (span <= 40) return { r: 2.2, a: .42 };
+    return { r: 1.9, a: .32 };
+  }
+
+  function draw() {
+    if (!base) drawBase();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(base, 0, 0);
+    const dpr = window.devicePixelRatio || 1;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // >=40 degC days outside the selection keep the emphasised dark marker
+    ctx.fillStyle = "#1a1a1a";
+    ctx.beginPath();
+    for (const i of hotIdx) {
+      if (yr[i] >= lo && yr[i] <= hi) continue;
+      const x = px(xs[i]), y = py(ys[i]);
+      ctx.moveTo(x + 2.6, y); ctx.arc(x, y, 2.6, 0, 6.2832);
+    }
+    ctx.fill();
+
+    const st = style(hi - lo + 1);
+    const start = firstIndex(lo), end = lastIndex(hi);
+
+    ctx.fillStyle = `rgba(232,0,13,${st.a})`;
+    ctx.beginPath();
+    for (let i = start; i < end; i++) {
+      const x = px(xs[i]), y = py(ys[i]);
+      ctx.moveTo(x + st.r, y); ctx.arc(x, y, st.r, 0, 6.2832);
+    }
+    ctx.fill();
+
+    // selected >=40 degC days sit on top, full strength
+    ctx.fillStyle = "#e8000d";
+    ctx.beginPath();
+    for (const i of hotIdx) {
+      if (yr[i] < lo || yr[i] > hi) continue;
+      const x = px(xs[i]), y = py(ys[i]);
+      ctx.moveTo(x + 6.2, y); ctx.arc(x, y, 6.2, 0, 6.2832);
+    }
+    ctx.fill();
+
+    if (hover >= 0) {
+      const x = px(xs[hover]), y = py(ys[hover]);
+      ctx.beginPath(); ctx.arc(x, y, 6, 0, 6.2832);
+      ctx.strokeStyle = "#111"; ctx.lineWidth = 1.6; ctx.stroke();
+      ctx.beginPath(); ctx.arc(x, y, 6, 0, 6.2832);
+      ctx.strokeStyle = "#fff"; ctx.lineWidth = .8; ctx.stroke();
+    }
+  }
+
+  // Years with no observations are absent from rowStart, so walk outward.
+  function firstIndex(y) {
+    for (let v = y; v <= YMAX; v++) if (rowStart.has(v)) return rowStart.get(v);
+    return k;
+  }
+  function lastIndex(y) {
+    for (let v = y; v >= YMIN; v--) if (rowEnd.has(v)) return rowEnd.get(v);
+    return 0;
+  }
+
+  /* ------------------------------------------------------------------ text */
+
+  const el = (id) => document.getElementById(id);
+  const nf = new Intl.NumberFormat("en-US");
+  const rangeLabel = (a, b) => (a === b ? String(a) : `${a}–${b}`);
+
+  function renderText() {
+    const start = firstIndex(lo), end = lastIndex(hi);
+    const n = Math.max(0, end - start);
+    let max = -Infinity, maxAt = -1;
+    for (let i = start; i < end; i++) if (ys[i] > max) { max = ys[i]; maxAt = i; }
+
+    const inHot = hotIdx.filter((i) => yr[i] >= lo && yr[i] <= hi);
+    const outHot = hotIdx.filter((i) => yr[i] < lo || yr[i] > hi);
+    const label = rangeLabel(lo, hi);
+
+    el("roYears").textContent = label;
+    el("roStats").textContent = n
+      ? `${nf.format(n)} days highlighted · hottest ${max.toFixed(1)} °C on ${fmtDate(maxAt)} · ${inHot.length} day${inHot.length === 1 ? "" : "s"} ≥ 40 °C`
+      : "no observations in this range";
+    el("bubble").textContent = label;
+
+    const terse = W < 620;   // the legend has to live inside a narrow plot
+    el("lgOut").textContent = terse
+      ? `Outside: ${outHot.length} ≥ 40 °C`
+      : `Outside range ≥ 40 °C: ${outHot.length} days`;
+    el("lgSel").textContent = terse
+      ? `${label}: ${inHot.length} ≥ 40 °C`
+      : `${label} ≥ 40 °C: ${inHot.length} days`;
+
+    el("recOutHead").textContent = "Outside range";
+    el("recSelHead").textContent = label;
+    el("recOut").innerHTML = listHot(outHot, 5);
+    el("recSel").innerHTML = listHot(inHot, 8);
+
+    for (const h of [el("handleLo"), el("handleHi")]) {
+      h.setAttribute("aria-valuemin", YMIN);
+      h.setAttribute("aria-valuemax", YMAX);
+    }
+    el("handleLo").setAttribute("aria-valuenow", lo);
+    el("handleLo").setAttribute("aria-valuetext", `${lo}, first highlighted year`);
+    el("handleHi").setAttribute("aria-valuenow", hi);
+    el("handleHi").setAttribute("aria-valuetext", `${hi}, last highlighted year`);
+  }
+
+  function listHot(idx, limit) {
+    if (!idx.length) return '<div class="empty">none ≥ 40 °C</div>';
+    const rows = idx.slice(0, limit)
+      .map((i) => `${fmtDate(i)} : ${ys[i].toFixed(1)} °C`);
+    if (idx.length > limit) rows.push(`+ ${idx.length - limit} more`);
+    return rows.map((r) => `<div>${r}</div>`).join("");
+  }
+
+  function update() { draw(); renderText(); layoutPill(); }
+
+  /* ---------------------------------------------------------------- slider */
+
+  const slider = el("slider"), track = el("track"), pill = el("pill");
+  const SPAN = YMAX - YMIN + 1;                    // year bands across the track
+
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const frac = (y) => (y - YMIN) / SPAN;           // left edge of a year's band
+
+  function layoutPill() {
+    pill.style.left = (frac(lo) * 100) + "%";
+    pill.style.width = ((hi - lo + 1) / SPAN * 100) + "%";
+  }
+
+  function yearAt(clientX) {
+    const r = track.getBoundingClientRect();
+    return clamp(YMIN + Math.floor((clientX - r.left) / r.width * SPAN), YMIN, YMAX);
+  }
+
+  function set(a, b) {
+    lo = clamp(Math.min(a, b), YMIN, YMAX);
+    hi = clamp(Math.max(a, b), YMIN, YMAX);
+    update();
+  }
+
+  // One pointerdown handler for the whole slider. `mode` decides what the drag
+  // does: move an edge ("lo"/"hi") or slide the pill ("pill"). A press on bare
+  // track grabs the nearer edge, so a plain click also works.
+  slider.addEventListener("pointerdown", (ev) => {
+    if (ev.button !== 0 && ev.pointerType === "mouse") return;
+    ev.preventDefault();
+
+    const onLo = ev.target === el("handleLo");
+    const onHi = ev.target === el("handleHi");
+    const onPill = ev.target === pill || ev.target === el("bubble");
+    let mode, bare = false;
+    if (onLo || onHi) {
+      mode = onLo ? "lo" : "hi";
+    } else if (onPill) {
+      mode = "pill";
+    } else {
+      const y = yearAt(ev.clientX);
+      mode = Math.abs(y - lo) <= Math.abs(y - hi) ? "lo" : "hi";
+      bare = true;
+    }
+
+    slider.setPointerCapture(ev.pointerId);
+    const grab = yearAt(ev.clientX), width = hi - lo, fromLo = lo;
+    if (mode === "pill") pill.classList.add("dragging");
+    (mode === "hi" ? el("handleHi") : mode === "lo" ? el("handleLo") : pill).focus();
+
+    const move = (e) => {
+      const y = yearAt(e.clientX);
+      if (mode === "pill") {
+        const start = clamp(fromLo + (y - grab), YMIN, YMAX - width);
+        if (start !== lo) set(start, start + width);
+        return;
+      }
+      // dragging an edge past the other one hands the drag over to that edge
+      if (mode === "lo") {
+        if (y > hi) { lo = hi; hi = y; mode = "hi"; el("handleHi").focus(); } else lo = y;
+      } else {
+        if (y < lo) { hi = lo; lo = y; mode = "lo"; el("handleLo").focus(); } else hi = y;
+      }
+      update();
+    };
+    const up = () => {
+      pill.classList.remove("dragging");
+      slider.removeEventListener("pointermove", move);
+      slider.removeEventListener("pointerup", up);
+      slider.removeEventListener("pointercancel", up);
+    };
+    slider.addEventListener("pointermove", move);
+    slider.addEventListener("pointerup", up);
+    slider.addEventListener("pointercancel", up);
+
+    if (bare) move(ev);   // a press on the handle itself must not nudge the year
+  });
+
+  const STEP = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -10, PageUp: 10 };
+
+  function keys(e, apply) {
+    let d = STEP[e.key];
+    if (d === undefined) {
+      if (e.key === "Home") d = -SPAN;
+      else if (e.key === "End") d = SPAN;
+      else return;
+    }
+    if (e.shiftKey) d *= 10;
+    e.preventDefault();
+    apply(d);
+  }
+
+  el("handleLo").addEventListener("keydown", (e) => keys(e, (d) => set(lo + d, hi)));
+  el("handleHi").addEventListener("keydown", (e) => keys(e, (d) => set(lo, hi + d)));
+  pill.addEventListener("keydown", (e) => {
+    if (e.target !== pill) return;   // the handles sit inside the pill; their keys bubble
+    keys(e, (d) => {
+      const width = hi - lo;
+      const start = clamp(lo + d, YMIN, YMAX - width);
+      set(start, start + width);
+    });
+  });
+
+  document.querySelectorAll(".presets button").forEach((b) => {
+    b.addEventListener("click", () => {
+      const [a, z] = b.dataset.range.split(",").map(Number);
+      set(a, z);
+    });
+  });
+
+  // decade ticks under the track, thinned out so labels never collide
+  function renderTicks() {
+    const w = slider.clientWidth || 900;
+    const step = w < 420 ? 40 : w < 760 ? 30 : 20;
+    let out = "", last = YMIN;
+    for (let y = YMIN; y <= YMAX; y += step) {
+      out += `<span style="left:${(frac(y) + .5 / SPAN) * 100}%">${y}</span>`;
+      last = y;
+    }
+    // only label the final year if there is room after the last decade tick
+    if ((YMAX - last) / SPAN * w > 34) out += `<span style="left:100%">${YMAX}</span>`;
+    el("ticks").innerHTML = out;
+  }
+  renderTicks();
+  new ResizeObserver(renderTicks).observe(slider);
+
+  /* --------------------------------------------------------------- tooltip */
+
+  const tip = el("tooltip");
+  let queued = false;
+
+  canvas.addEventListener("pointermove", (e) => {
+    if (queued) return;                            // at most one hit-test per frame
+    queued = true;
+    requestAnimationFrame(() => { queued = false; });
+    const r = canvas.getBoundingClientRect();
+    const mx = e.clientX - r.left, my = e.clientY - r.top;
+    if (mx < M.l || mx > W - M.r || my < M.t || my > H - M.b) return hideTip();
+
+    // prefer the highlighted slice, then >=40 markers, then everything
+    let best = -1, bestD = 64;
+    const consider = (i) => {
+      const dx = px(xs[i]) - mx, dy = py(ys[i]) - my, d = dx * dx + dy * dy;
+      if (d < bestD) { bestD = d; best = i; }
+    };
+    const start = firstIndex(lo), end = lastIndex(hi);
+    for (let i = start; i < end; i++) consider(i);
+    for (const i of hotIdx) consider(i);
+    if (best < 0) { bestD = 20; for (let i = 0; i < k; i++) consider(i); }
+    if (best < 0) return hideTip();
+
+    hover = best;
+    draw();
+    const inSel = yr[best] >= lo && yr[best] <= hi;
+    tip.innerHTML = `${fmtDate(best)}<br>${inSel ? "<b>" : ""}${ys[best].toFixed(1)} °C${inSel ? "</b>" : ""}`;
+    const ty = py(ys[best]);
+    tip.style.left = px(xs[best]) + "px";
+    tip.style.top = ty + "px";
+    tip.classList.toggle("below", ty < M.t + 46);   // flip under the point near the top edge
+    tip.classList.add("on");
+  });
+
+  canvas.addEventListener("pointerleave", hideTip);
+
+  function hideTip() {
+    tip.classList.remove("on");
+    if (hover >= 0) { hover = -1; draw(); }
+  }
+
+  /* ------------------------------------------------------------------ boot */
+
+  el("subtitle").textContent = `${D.station.name}, Gironde (33), France`;
+  el("refPeriod").textContent = `${D.reference[0]}–${D.reference[1]}`;
+  el("extPeriod").textContent = `${YMIN}–${YMAX}`;
+  el("lgAll").textContent = `${YMIN}–${YMAX}`;
+  el("latest").textContent = D.latest;
+  el("credit").textContent =
+    `Data: Météo-France ${YMIN}–${YMAX}, Source: data.gouv.fr, Reference period: ${D.reference[0]}–${D.reference[1]}`;
+  el("fnDays").textContent = nf.format(N);
+
+  new ResizeObserver(resize).observe(plotEl);
+  resize();
+  update();
+})();
+</script>
+</body>
+</html>
