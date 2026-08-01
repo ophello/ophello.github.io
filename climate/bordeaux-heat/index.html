@@ -53,15 +53,6 @@
     font-size: clamp(17px, 2.2vw, 27px);
     font-weight: 400;
   }
-  .periods {
-    flex: none;
-    text-align: right;
-    font-size: clamp(11px, 1.25vw, 16px);
-    line-height: 1.35;
-    padding-top: 4px;
-  }
-  .periods b { font-weight: 700; }
-
   /* ---------- plot ---------- */
 
   /* --pl/--pr/--pt/--pb are set on .plotwrap from the canvas margins so the HTML
@@ -92,10 +83,9 @@
   }
   .legend div { display: flex; align-items: center; gap: 9px; white-space: nowrap; }
   .legend .dot { flex: none; border-radius: 50%; background: var(--ink); }
-  .legend .all { width: 4px; height: 4px; opacity: .45; }
-  .legend .over { width: 7px; height: 7px; }
   .legend .sel { width: 13px; height: 13px; background: var(--hot); }
-  .legend .line { flex: none; width: 22px; height: 3.4px; background: #6f6f6f; border-radius: 2px; }
+  .legend .line { flex: none; width: 22px; height: 1.8px; background: #4a4a4a; border-radius: 2px; }
+  .legend .line.hot { background: var(--hot); }
   .legend .sel-label { color: var(--hot); font-weight: 600; }
 
   .latest {
@@ -107,7 +97,7 @@
   }
 
   .records {
-    display: flex;
+    display: none;   /* TODO: hidden for now, undecided how these should look */
     justify-content: center;
     gap: clamp(14px, 3vw, 46px);
     margin-top: 10px;
@@ -141,14 +131,14 @@
   .records .sel { color: var(--hot); }
   .records .empty { opacity: .55; font-weight: 400; }
 
+  /* sits below the plot's own border now, not inside it */
   .credit {
-    position: absolute;
-    bottom: 6px;
-    left: 50%;
-    transform: translateX(-50%);
+    margin-top: 6px;
+    text-align: left;
     font-size: clamp(8px, .95vw, 13px);
-    white-space: nowrap;
+    color: #5a5a5a;
   }
+  .credit a { color: #2a5db0; }
 
   .tooltip {
     position: absolute;
@@ -178,7 +168,7 @@
     align-items: baseline;
     flex-wrap: wrap;
     gap: 6px 14px;
-    margin-bottom: 26px;
+    margin: 0 0 8px -6px;
     font-size: 15px;
   }
   .readout .years {
@@ -186,23 +176,10 @@
     font-weight: 700;
     color: var(--hot);
     font-variant-numeric: tabular-nums;
-    letter-spacing: -.5px;
+    letter-spacing: -.2px;
   }
-  .readout .stats { color: #555; font-variant-numeric: tabular-nums; }
-  .presets { margin-left: auto; display: flex; gap: 6px; }
-  .presets button {
-    border: 1px solid #c4c4c4;
-    background: #fff;
-    color: #333;
-    border-radius: 999px;
-    padding: 4px 12px;
-    font: inherit;
-    font-size: 13px;
-    cursor: pointer;
-  }
-  .presets button:hover { border-color: #8a8a8a; }
-  .presets button:focus-visible { outline: 2px solid var(--hot); outline-offset: 2px; }
-
+  /* dial this in — margin either side of the dash in a year range like "1920–1930" */
+  .rng-dash { margin: 0 .15em; }
   .slider {
     position: relative;
     height: 30px;
@@ -218,19 +195,21 @@
     height: 8px;
     border-radius: 999px;
     background: #d6d6d6;
-    box-shadow: inset 0 1px 2px rgba(0, 0, 0, .16);
   }
-  /* the pill: dragging it slides the whole window without changing its span */
+  /* the pill: dragging it slides the whole window without changing its span.
+     Height matches the handles' outer diameter (24px) so the two circles sit
+     flush top-and-bottom inside it, reading as one red bar with the white
+     handles embedded rather than a thin line with circles floating over it. */
   .pill {
     position: absolute;
-    top: 11px;
-    height: 8px;
-    border-radius: 999px;
+    top: 3px;
+    height: 24px;
+    border-radius: 0;
     background: var(--hot);
     cursor: grab;
   }
   .pill.dragging { cursor: grabbing; }
-  .pill:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+  .pill { outline: none; }
   .handle {
     position: absolute;
     top: 50%;
@@ -241,28 +220,22 @@
     border: 2.5px solid var(--hot);
     border-radius: 50%;
     background: #fff;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, .28);
     cursor: ew-resize;
     touch-action: none;
+    outline: none;
   }
-  .handle:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-  .handle.lo { left: 0; }
+  /* the start handle slides the whole window, so it gets the pill's grab cursor
+     and three grip lines to read as something you pick up rather than pull */
+  .handle.lo {
+    left: 0;
+    cursor: grab;
+    background:
+      repeating-linear-gradient(90deg, var(--hot) 0 1px, transparent 1px 3px)
+        center / 7px 8px no-repeat,
+      #fff;
+  }
+  .pill.dragging .handle.lo { cursor: grabbing; }
   .handle.hi { left: 100%; }
-  .bubble {
-    position: absolute;
-    left: 50%;
-    bottom: 20px;
-    transform: translateX(-50%);
-    padding: 2px 9px;
-    border-radius: 999px;
-    background: var(--hot);
-    color: #fff;
-    font-size: 13px;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-    pointer-events: none;
-  }
   .ticks {
     position: relative;
     height: 22px;
@@ -276,7 +249,7 @@
     transform: translateX(-50%);
     padding-top: 6px;
     border-left: 1px solid #bdbdbd;
-    padding-left: 0;
+    padding-left: 4px;
   }
   .ticks span::before {
     content: "";
@@ -288,23 +261,11 @@
     background: #bdbdbd;
   }
 
-  .footnote {
-    max-width: 1180px;
-    margin: 30px auto 0;
-    padding: 0 26px;
-    font-size: 13px;
-    line-height: 1.6;
-    color: #5a5a5a;
-  }
-  .footnote a { color: #2a5db0; }
-
   @media (max-width: 720px) {
     .head { flex-direction: column; gap: 6px; }
-    .periods { text-align: left; }
     .figure { padding: 16px 14px 18px; }
     .control { padding: 0 14px; }
     .readout .years { font-size: 22px; }
-    .presets { margin-left: 0; }
   }
 </style>
 </head>
@@ -316,10 +277,6 @@
       <h1>Daily High Temperature</h1>
       <p class="subtitle" id="subtitle">Bordeaux-Mérignac, Gironde (33), France</p>
     </div>
-    <div class="periods">
-      Climatology: <b id="refPeriod">1991–2020</b><br>
-      Extremes: <b id="extPeriod">1920–2026</b>
-    </div>
   </div>
 
   <div class="plotwrap" id="plotwrap">
@@ -327,16 +284,15 @@
       <canvas id="canvas"></canvas>
       <div class="overlay">
         <div class="legend">
-          <div><i class="dot all"></i><span id="lgAll">1920–2026</span></div>
-          <div><i class="dot over"></i><span id="lgOut"></span></div>
           <div><i class="dot sel"></i><span class="sel-label" id="lgSel"></span></div>
-          <div><i class="line"></i><span>Average</span></div>
+          <div><i class="line"></i><span id="lgAvgAll"></span></div>
+          <div><i class="line hot"></i><span class="sel-label" id="lgAvgSel"></span></div>
         </div>
         <div class="latest">Latest data: <span id="latest"></span></div>
-        <div class="credit" id="credit"></div>
       </div>
       <div class="tooltip" id="tooltip"></div>
     </div>
+    <div class="credit" id="credit"></div>
     <!-- sits inside the plot on wide screens, drops below it when narrow -->
     <div class="records">
       <div><h2 id="recOutHead"></h2><div id="recOut"></div></div>
@@ -348,33 +304,17 @@
 <div class="control">
   <div class="readout">
     <span class="years" id="roYears"></span>
-    <span class="stats" id="roStats"></span>
-    <span class="presets">
-      <button type="button" data-range="2026,2026">2026</button>
-      <button type="button" data-range="1997,2026">Last 30 yrs</button>
-      <button type="button" data-range="1920,2026">All years</button>
-    </span>
   </div>
 
   <div class="slider" id="slider">
     <div class="track" id="track"></div>
     <div class="pill" id="pill" tabindex="0" role="group" aria-label="Drag to move the highlighted year range">
-      <span class="bubble" id="bubble"></span>
-      <button type="button" class="handle lo" id="handleLo" role="slider" aria-label="First highlighted year"></button>
-      <button type="button" class="handle hi" id="handleHi" role="slider" aria-label="Last highlighted year"></button>
+      <button type="button" class="handle lo" id="handleLo" role="slider" aria-label="Range start — moves the whole range"></button>
+      <button type="button" class="handle hi" id="handleHi" role="slider" aria-label="Range end — sets the range length"></button>
     </div>
   </div>
   <div class="ticks" id="ticks"></div>
 </div>
-
-<p class="footnote">
-  Every daily maximum temperature recorded at Bordeaux-Mérignac (station 33281001) since 1920 —
-  <span id="fnDays"></span> observations, each plotted at its day of the year.
-  Drag the pill or either handle to highlight a year range; arrow keys work too.
-  Data: <a href="https://www.data.gouv.fr/datasets/donnees-climatologiques-de-base-quotidiennes">Météo-France,
-  “Données climatologiques de base — quotidiennes”</a> via data.gouv.fr (parameter TX).
-  Original graphic by Nahel Belgherze (@WxNB_).
-</p>
 
 <script src="data/bordeaux_tx.js"></script>
 <script>
@@ -475,14 +415,14 @@
     c.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--plot-bg").trim() || "#fdfdfd";
     c.fillRect(0, 0, W, H);
 
-    // dotted gridlines
+    // gridlines
     c.save();
-    c.setLineDash([1, 4]);
-    c.strokeStyle = "#c9c9c9";
     c.lineWidth = 1;
+    c.strokeStyle = "rgba(201,201,201,.5)";
     for (let t = 0; t <= 40; t += 10) {
       c.beginPath(); c.moveTo(M.l, py(t) + .5); c.lineTo(W - M.r, py(t) + .5); c.stroke();
     }
+    c.strokeStyle = "rgba(201,201,201,.25)";   // x-axis month dividers, half the y-axis alpha
     for (let m = 1; m < 12; m++) {
       const x = Math.round(px(MONTH_START[m])) + .5;
       c.beginPath(); c.moveTo(x, M.t); c.lineTo(x, H - M.b); c.stroke();
@@ -490,7 +430,7 @@
     c.restore();
 
     // every observation, faint
-    c.fillStyle = "rgba(26,26,26,.22)";
+    c.fillStyle = "rgba(26,26,26,.1)";
     c.beginPath();
     for (let i = 0; i < k; i++) {
       const x = px(xs[i]), y = py(ys[i]);
@@ -501,15 +441,14 @@
 
     // 40 degC threshold
     c.save();
-    c.setLineDash([9, 4, 2, 4]);
-    c.strokeStyle = "#1a1a1a";
-    c.lineWidth = 1.3;
+    c.strokeStyle = "rgba(128,128,128,.5)";
+    c.lineWidth = 1;
     c.beginPath(); c.moveTo(M.l, py(HOT)); c.lineTo(W - M.r, py(HOT)); c.stroke();
     c.restore();
 
     // smoothed climatological average
-    c.strokeStyle = "#6f6f6f";
-    c.lineWidth = 3.6;
+    c.strokeStyle = "#4a4a4a";
+    c.lineWidth = 1.8;
     c.lineJoin = "round";
     c.beginPath();
     D.avg.forEach((v, i) => (i ? c.lineTo(px(i + 1), py(v)) : c.moveTo(px(1), py(v))));
@@ -517,50 +456,70 @@
 
     // axes
     c.fillStyle = "#1a1a1a";
-    c.strokeStyle = "#1a1a1a";
-    c.lineWidth = 1;
-    c.font = `${small ? 13 : 20}px ${font}`;
+    c.letterSpacing = "0.6px";   // <- dial this in; applies to the tick labels below
+    c.font = `700 ${small ? 9.1 : 14}px ${font}`;
     c.textAlign = "right";
     c.textBaseline = "middle";
     for (let t = 0; t <= 40; t += 10) {
-      c.fillText(String(t), M.l - 8, py(t));
-      c.beginPath(); c.moveTo(M.l, py(t)); c.lineTo(M.l - 5, py(t)); c.stroke();
+      c.fillText(`${t}°C`, M.l - 8, py(t));
     }
     c.textAlign = "center";
     c.textBaseline = "top";
-    c.font = `${small ? 12 : 19}px ${font}`;
+    c.font = `700 ${small ? 8.4 : 13.3}px ${font}`;
     // one label per month only if they fit; otherwise fall back to initials
     const slot = (W - M.l - M.r) / 12;
     const initials = slot < (small ? 26 : 34);
     for (let m = 0; m < 12; m++) {
       const mid = (MONTH_START[m] + MONTH_START[m + 1]) / 2;
-      c.fillText(initials ? MONTHS[m][0] : MONTHS[m], px(mid), H - M.b + 8);
-      const x = Math.round(px(MONTH_START[m])) + .5;
-      if (m) { c.beginPath(); c.moveTo(x, H - M.b); c.lineTo(x, H - M.b + 5); c.stroke(); }
+      c.fillText((initials ? MONTHS[m][0] : MONTHS[m]).toUpperCase(), px(mid), H - M.b + 8);
     }
-    c.save();
-    c.translate(small ? 14 : 22, (M.t + H - M.b) / 2);
-    c.rotate(-Math.PI / 2);
-    c.font = `${small ? 13 : 21}px ${font}`;
-    c.textBaseline = "middle";
-    c.fillText("Temperature (°C)", 0, 0);
-    c.restore();
+    c.letterSpacing = "0px";
 
     base = off;
   }
 
   /* ------------------------------------------------------------ highlighting */
 
-  let lo = 2026, hi = 2026, hover = -1;
+  let lo = 1920, hi = 1930, hover = -1;
+  let avgSel = null;                 // smoothed daily mean over the selected years
 
-  // Dots grow and solidify as the selection narrows, so one year still reads
-  // clearly and a century-wide selection does not turn into a solid block.
-  function style(span) {
-    if (span <= 2) return { r: 4.6, a: .95 };
-    if (span <= 5) return { r: 3.6, a: .85 };
-    if (span <= 15) return { r: 2.8, a: .6 };
-    if (span <= 40) return { r: 2.2, a: .42 };
-    return { r: 1.9, a: .32 };
+  // The red curve is the grey one recomputed over the selection: mean daily high
+  // per day of the year, then the same +/-SMOOTH-day centred circular moving
+  // average build_data.py applies to the climatology, so the two are comparable.
+  // Unlike build_data.py this does not fill the gaps — a part-year selection such
+  // as 2026 has no autumn yet, and inventing one would draw a curve that is not
+  // there. Days with no observation come back NaN and break the line instead.
+  const SMOOTH = 10;
+
+  function selectedAverage() {
+    const sum = new Float64Array(365), cnt = new Int32Array(365);
+    const start = firstIndex(lo), end = lastIndex(hi);
+    if (end <= start) return null;
+    for (let i = start; i < end; i++) { const d = xs[i] - 1; sum[d] += ys[i]; cnt[d]++; }
+
+    const out = new Float64Array(365);
+    for (let d = 0; d < 365; d++) {
+      if (!cnt[d]) { out[d] = NaN; continue; }        // never bridge an unobserved day
+      let s = 0, n = 0;
+      for (let j = -SMOOTH; j <= SMOOTH; j++) {
+        const w = (d + j + 365) % 365;
+        if (cnt[w]) { s += sum[w] / cnt[w]; n++; }    // average the neighbours that exist
+      }
+      out[d] = s / n;
+    }
+    return out;
+  }
+
+  // Highlighted dots are always this size; only their opacity eases off as the
+  // selection widens, so a century-wide range does not fill in as a solid block.
+  const SEL_R = 2;
+
+  function selAlpha(span) {
+    if (span <= 2) return .95;
+    if (span <= 5) return .85;
+    if (span <= 15) return .6;
+    if (span <= 40) return .42;
+    return .32;
   }
 
   function draw() {
@@ -570,24 +529,13 @@
     const dpr = window.devicePixelRatio || 1;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // >=40 degC days outside the selection keep the emphasised dark marker
-    ctx.fillStyle = "#1a1a1a";
-    ctx.beginPath();
-    for (const i of hotIdx) {
-      if (yr[i] >= lo && yr[i] <= hi) continue;
-      const x = px(xs[i]), y = py(ys[i]);
-      ctx.moveTo(x + 2.6, y); ctx.arc(x, y, 2.6, 0, 6.2832);
-    }
-    ctx.fill();
-
-    const st = style(hi - lo + 1);
     const start = firstIndex(lo), end = lastIndex(hi);
 
-    ctx.fillStyle = `rgba(232,0,13,${st.a})`;
+    ctx.fillStyle = `rgba(232,0,13,${selAlpha(hi - lo + 1)})`;
     ctx.beginPath();
     for (let i = start; i < end; i++) {
       const x = px(xs[i]), y = py(ys[i]);
-      ctx.moveTo(x + st.r, y); ctx.arc(x, y, st.r, 0, 6.2832);
+      ctx.moveTo(x + SEL_R, y); ctx.arc(x, y, SEL_R, 0, 6.2832);
     }
     ctx.fill();
 
@@ -600,6 +548,27 @@
       ctx.moveTo(x + 6.2, y); ctx.arc(x, y, 6.2, 0, 6.2832);
     }
     ctx.fill();
+
+    // the selection's own average, over the dots so it stays legible inside them
+    if (avgSel) {
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      let gap = true;                             // NaN days leave the line broken
+      for (let d = 0; d < 365; d++) {
+        if (Number.isNaN(avgSel[d])) { gap = true; continue; }
+        const x = px(d + 1), y = py(avgSel[d]);
+        gap ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+        gap = false;
+      }
+      ctx.strokeStyle = "rgba(255,255,255,.8)";   // casing, so red-on-red still reads
+      ctx.lineWidth = 6.4;
+      ctx.stroke();
+      ctx.strokeStyle = "#e8000d";
+      ctx.lineWidth = 3.6;
+      ctx.stroke();
+      ctx.lineCap = "butt";
+    }
 
     if (hover >= 0) {
       const x = px(xs[hover]), y = py(ys[hover]);
@@ -623,35 +592,26 @@
   /* ------------------------------------------------------------------ text */
 
   const el = (id) => document.getElementById(id);
-  const nf = new Intl.NumberFormat("en-US");
-  const rangeLabel = (a, b) => (a === b ? String(a) : `${a}–${b}`);
+  // margin on the dash itself (not a literal space character) so the gap is a
+  // dialable CSS value instead of a fixed-width glyph -- see .rng-dash below
+  const rangeLabel = (a, b) => (a === b ? String(a) : `${a}<span class="rng-dash">–</span>${b}`);
 
   function renderText() {
-    const start = firstIndex(lo), end = lastIndex(hi);
-    const n = Math.max(0, end - start);
-    let max = -Infinity, maxAt = -1;
-    for (let i = start; i < end; i++) if (ys[i] > max) { max = ys[i]; maxAt = i; }
-
     const inHot = hotIdx.filter((i) => yr[i] >= lo && yr[i] <= hi);
     const outHot = hotIdx.filter((i) => yr[i] < lo || yr[i] > hi);
     const label = rangeLabel(lo, hi);
 
-    el("roYears").textContent = label;
-    el("roStats").textContent = n
-      ? `${nf.format(n)} days highlighted · hottest ${max.toFixed(1)} °C on ${fmtDate(maxAt)} · ${inHot.length} day${inHot.length === 1 ? "" : "s"} ≥ 40 °C`
-      : "no observations in this range";
-    el("bubble").textContent = label;
+    el("roYears").innerHTML = label;
 
     const terse = W < 620;   // the legend has to live inside a narrow plot
-    el("lgOut").textContent = terse
-      ? `Outside: ${outHot.length} ≥ 40 °C`
-      : `Outside range ≥ 40 °C: ${outHot.length} days`;
-    el("lgSel").textContent = terse
-      ? `${label}: ${inHot.length} ≥ 40 °C`
-      : `${label} ≥ 40 °C: ${inHot.length} days`;
+    el("lgSel").innerHTML = label;
+
+    const ref = `${D.reference[0]}–${D.reference[1]}`;
+    el("lgAvgAll").textContent = terse ? `${ref} avg` : `Average ${ref}`;
+    el("lgAvgSel").innerHTML = terse ? `${label} avg` : `Average ${label}`;
 
     el("recOutHead").textContent = "Outside range";
-    el("recSelHead").textContent = label;
+    el("recSelHead").innerHTML = label;
     el("recOut").innerHTML = listHot(outHot, 5);
     el("recSel").innerHTML = listHot(inHot, 8);
 
@@ -660,9 +620,9 @@
       h.setAttribute("aria-valuemax", YMAX);
     }
     el("handleLo").setAttribute("aria-valuenow", lo);
-    el("handleLo").setAttribute("aria-valuetext", `${lo}, first highlighted year`);
+    el("handleLo").setAttribute("aria-valuetext", `${lo}, range start — moves all ${hi - lo + 1} years`);
     el("handleHi").setAttribute("aria-valuenow", hi);
-    el("handleHi").setAttribute("aria-valuetext", `${hi}, last highlighted year`);
+    el("handleHi").setAttribute("aria-valuetext", `${hi}, range end`);
   }
 
   function listHot(idx, limit) {
@@ -673,12 +633,13 @@
     return rows.map((r) => `<div>${r}</div>`).join("");
   }
 
-  function update() { draw(); renderText(); layoutPill(); }
+  function update() { avgSel = selectedAverage(); draw(); renderText(); layoutPill(); }
 
   /* ---------------------------------------------------------------- slider */
 
   const slider = el("slider"), track = el("track"), pill = el("pill");
   const SPAN = YMAX - YMIN + 1;                    // year bands across the track
+  const MIN_SPAN = 10;                             // shortest range the user can select
 
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const frac = (y) => (y - YMIN) / SPAN;           // left edge of a year's band
@@ -693,52 +654,59 @@
     return clamp(YMIN + Math.floor((clientX - r.left) / r.width * SPAN), YMIN, YMAX);
   }
 
+  // Every drag, key press and click funnels through here, so the minimum span is
+  // enforced in one place. The high edge is widened first, since that is usually
+  // the edge under the user's hand; if the low edge is too close to YMAX for that
+  // to fit, the low edge gives way instead so the span is never left short.
   function set(a, b) {
-    lo = clamp(Math.min(a, b), YMIN, YMAX);
-    hi = clamp(Math.max(a, b), YMIN, YMAX);
+    let newLo = clamp(Math.min(a, b), YMIN, YMAX);
+    let newHi = clamp(Math.max(a, b), YMIN, YMAX);
+    if (newHi - newLo + 1 < MIN_SPAN) {
+      newHi = Math.min(YMAX, newLo + MIN_SPAN - 1);
+      newLo = Math.max(YMIN, newHi - MIN_SPAN + 1);
+    }
+    lo = newLo; hi = newHi;
     update();
   }
 
   // One pointerdown handler for the whole slider. `mode` decides what the drag
-  // does: move an edge ("lo"/"hi") or slide the pill ("pill"). A press on bare
-  // track grabs the nearer edge, so a plain click also works.
+  // does: "move" slides the whole window with its span fixed (the start handle
+  // and the pill itself), "end" moves only the far edge and so sets the span.
+  // A press on bare track takes whichever is nearer, so a plain click works too.
   slider.addEventListener("pointerdown", (ev) => {
     if (ev.button !== 0 && ev.pointerType === "mouse") return;
     ev.preventDefault();
 
     const onLo = ev.target === el("handleLo");
     const onHi = ev.target === el("handleHi");
-    const onPill = ev.target === pill || ev.target === el("bubble");
-    let mode, bare = false;
+    const onPill = ev.target === pill;
+    let bare = false, mode;
     if (onLo || onHi) {
-      mode = onLo ? "lo" : "hi";
+      mode = onLo ? "move" : "end";
     } else if (onPill) {
-      mode = "pill";
+      mode = "move";
     } else {
       const y = yearAt(ev.clientX);
-      mode = Math.abs(y - lo) <= Math.abs(y - hi) ? "lo" : "hi";
+      mode = Math.abs(y - lo) <= Math.abs(y - hi) ? "move" : "end";
       bare = true;
     }
 
     slider.setPointerCapture(ev.pointerId);
-    const grab = yearAt(ev.clientX), width = hi - lo, fromLo = lo;
-    if (mode === "pill") pill.classList.add("dragging");
-    (mode === "hi" ? el("handleHi") : mode === "lo" ? el("handleLo") : pill).focus();
+    const grab = yearAt(ev.clientX), width = hi - lo;
+    // grabbing the pill or a handle keeps the pointer's offset into the window,
+    // so nothing lurches; on bare track the start jumps to the pointer instead
+    const fromLo = bare ? grab : lo;
+    if (mode === "move") pill.classList.add("dragging");
+    (mode === "end" ? el("handleHi") : onLo ? el("handleLo") : pill).focus();
 
     const move = (e) => {
       const y = yearAt(e.clientX);
-      if (mode === "pill") {
+      if (mode === "move") {
         const start = clamp(fromLo + (y - grab), YMIN, YMAX - width);
         if (start !== lo) set(start, start + width);
-        return;
+      } else if (y !== hi) {
+        set(lo, Math.max(y, lo));   // the end never crosses the start
       }
-      // dragging an edge past the other one hands the drag over to that edge
-      if (mode === "lo") {
-        if (y > hi) { lo = hi; hi = y; mode = "hi"; el("handleHi").focus(); } else lo = y;
-      } else {
-        if (y < lo) { hi = lo; lo = y; mode = "lo"; el("handleLo").focus(); } else hi = y;
-      }
-      update();
     };
     const up = () => {
       pill.classList.remove("dragging");
@@ -767,23 +735,19 @@
     apply(d);
   }
 
-  el("handleLo").addEventListener("keydown", (e) => keys(e, (d) => set(lo + d, hi)));
-  el("handleHi").addEventListener("keydown", (e) => keys(e, (d) => set(lo, hi + d)));
+  function moveWindow(d) {
+    const width = hi - lo;
+    const start = clamp(lo + d, YMIN, YMAX - width);
+    set(start, start + width);
+  }
+
+  el("handleLo").addEventListener("keydown", (e) => keys(e, moveWindow));
+  el("handleHi").addEventListener("keydown", (e) => keys(e, (d) => set(lo, Math.max(lo, hi + d))));
   pill.addEventListener("keydown", (e) => {
     if (e.target !== pill) return;   // the handles sit inside the pill; their keys bubble
-    keys(e, (d) => {
-      const width = hi - lo;
-      const start = clamp(lo + d, YMIN, YMAX - width);
-      set(start, start + width);
-    });
+    keys(e, moveWindow);
   });
 
-  document.querySelectorAll(".presets button").forEach((b) => {
-    b.addEventListener("click", () => {
-      const [a, z] = b.dataset.range.split(",").map(Number);
-      set(a, z);
-    });
-  });
 
   // decade ticks under the track, thinned out so labels never collide
   function renderTicks() {
@@ -847,13 +811,11 @@
   /* ------------------------------------------------------------------ boot */
 
   el("subtitle").textContent = `${D.station.name}, Gironde (33), France`;
-  el("refPeriod").textContent = `${D.reference[0]}–${D.reference[1]}`;
-  el("extPeriod").textContent = `${YMIN}–${YMAX}`;
-  el("lgAll").textContent = `${YMIN}–${YMAX}`;
   el("latest").textContent = D.latest;
-  el("credit").textContent =
-    `Data: Météo-France ${YMIN}–${YMAX}, Source: data.gouv.fr, Reference period: ${D.reference[0]}–${D.reference[1]}`;
-  el("fnDays").textContent = nf.format(N);
+  el("credit").innerHTML =
+    `Data: Météo-France ${YMIN}–${YMAX}, Source: ` +
+    `<a href="${D.source.page}" target="_blank" rel="noopener">data.gouv.fr</a>, ` +
+    `Reference period: ${D.reference[0]}–${D.reference[1]}`;
 
   new ResizeObserver(resize).observe(plotEl);
   resize();

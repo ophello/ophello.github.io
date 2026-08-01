@@ -49,25 +49,40 @@ slot, and the overflow value is carried in `extra` so no observation is lost.
 (36.5k points is too many for SVG nodes); the background layer — gridlines, all
 observations in grey, the 40 °C threshold, the climatological average — is rendered once
 into an offscreen canvas and blitted on every frame, so dragging only repaints the
-highlighted subset. Titles, legend, record lists and credits are HTML overlaid on the
-plot box, positioned from the canvas margins exported as the `--pl/--pr/--pt/--pb`
-custom properties.
+highlighted subset. Titles and the legend are HTML overlaid on the plot box, positioned
+from the canvas margins exported as the `--pl/--pr/--pt/--pb` custom properties. The
+credit line sits below the plot's own border, outside that overlay. The two record-list
+boxes (hottest days in vs. out of the selection) are currently hidden — `display: none`
+on `.records` — pending a decision on how they should look; the markup and data behind
+them are untouched.
 
 The grey curve is the mean daily high over the 1991–2020 reference period, smoothed with
 a ±10-day centred circular moving average.
+
+The red curve is that same calculation run over whichever years are selected, redrawn on
+every change, so the selection can be read against the climatology directly. It differs
+from the grey one in not filling gaps: a day with no observation inside the selection
+produces no point and breaks the line, and the smoothing window averages only the
+neighbouring days that exist. Otherwise a part-year selection such as 2026, whose data
+stops on 29 July, would be given an invented autumn.
 
 ## The slider
 
 A pill with a handle at each end, spanning 1920–2026:
 
-- drag either **handle** to move that end; dragging one past the other hands over the drag
-- drag the **pill** to slide the whole window with its span fixed
-- press anywhere on the **track** to bring the nearer end there
+- drag the **left handle** to slide the whole window with its span fixed
+- drag the **right handle** to set the span; it stops at the left handle rather than
+  crossing it, so the range never inverts, and won't shrink the span below 10 years
+- drag the **pill** to slide the window, same as the left handle
+- press the **track** left of the pill to move the window's start there, right of it to
+  stretch the end there
 - **arrow keys** step by one year, **Shift** or **PageUp/PageDown** by ten, **Home/End** jump
-  to the ends; both handles and the pill are focusable
-- the three chips are shortcuts for 2026, the last 30 years, and all years
+  to the ends; both handles and the pill are focusable, and each key does whatever its
+  handle does — the left one carries the window along, the right one resizes it
 
-Highlighted dots grow and become more opaque as the selection narrows, so a single year
-reads clearly while a century-wide selection does not turn into a solid block. Days
-≥ 40 °C stay marked: dark when outside the selection, large and red when inside. Hovering
-the plot gives the date and temperature of the nearest observation.
+Every dot in the scatter keeps one fixed size; only the opacity of the highlight eases
+off as the selection widens, so a century-wide range does not fill in as a solid block.
+The left handle carries three grip lines, the visual cue that it is picked up and moved
+rather than pulled like the right one. Days ≥ 40 °C stay marked: dark when outside the
+selection, large and red when inside. Hovering the plot gives the date and temperature
+of the nearest observation.
